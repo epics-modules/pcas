@@ -811,6 +811,15 @@ caStatus casDGClient::processMsg ()
                     break;
                 }
 
+                // discard datagrams whose message size would wrap around
+                if ( payloadSize > bufSizeT_MAX - hdrSize ) {
+                    status = this->sendErr (
+                        & msgTmp, invalidResID, ECA_TOLARGE,
+                        "CAS: Datagram request size too large" );
+                    this->in.removeMsg ( bytesLeft );
+                    break;
+                }
+
                 msgSize = hdrSize + payloadSize;
                 if ( bytesLeft < msgSize ) {
                     if ( msgSize > this->in.bufferSize() ) {

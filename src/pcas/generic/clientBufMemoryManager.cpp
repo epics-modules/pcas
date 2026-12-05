@@ -43,7 +43,11 @@ casBufferParm clientBufMemoryManager::allocate ( bufSizeT newMinSize )
         parm.bufSize = MAX_MSG_SIZE;
     }
     else {
-        // round size up to multiple of 4K
+        // round size up to multiple of 4K (sizes this close to the
+        // maximum would wrap around to zero)
+        if ( newMinSize > bufSizeT_MAX - 0xfff ) {
+            throw std::bad_alloc();
+        }
         newMinSize = ((newMinSize-1)|0xfff)+1;
         parm.pBuf = (char*)malloc(newMinSize);
         parm.bufSize = newMinSize;

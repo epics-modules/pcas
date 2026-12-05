@@ -201,6 +201,16 @@ caStatus casStrmClient :: processMsg ()
                     break;
                 }
 
+                // disconnect clients whose message size would wrap around
+                if ( payloadSize > bufSizeT_MAX - hdrSize ) {
+                    caServerI::dumpMsg ( this->pHostName, this->pUserName, & msgTmp, 0,
+                        "CAS: Stream request size too large\n" );
+                    this->sendErr ( guard, & msgTmp, invalidResID, ECA_TOLARGE,
+                        "Stream request size too large" );
+                    status = S_cas_internal;
+                    break;
+                }
+
                 msgSize = hdrSize + payloadSize;
                 if ( bytesLeft < msgSize ) {
                     status = S_cas_success;
