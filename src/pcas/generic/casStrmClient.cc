@@ -2460,6 +2460,26 @@ caStatus casStrmClient :: write ( PWriteMethod pWriteMethod )
         return S_cas_badType;
     }
 
+    // The payload must hold all of the elements that the header declares.
+    // CA clients truncate a scalar string after its nil terminator,
+    // see writeScalarData().
+    if ( pHdr->m_dataType == DBR_STRING && pHdr->m_count == 1u ) {
+        if ( pHdr->m_postsize == 0u ) {
+            return S_cas_badElementCount;
+        }
+    }
+    else {
+        // 64 bit arithmetic, must not wrap around
+        epicsUInt64 needed = dbr_size[pHdr->m_dataType];
+        if ( pHdr->m_count > 1u ) {
+            needed += static_cast < epicsUInt64 > ( pHdr->m_count - 1u ) *
+                        dbr_value_size[pHdr->m_dataType];
+        }
+        if ( needed > pHdr->m_postsize ) {
+            return S_cas_badElementCount;
+        }
+    }
+
     // dont byte swap twice 
     if ( this->reqPayloadNeedsByteSwap ) {
         int cacStatus = caNetConvert ( 
@@ -2569,12 +2589,23 @@ caStatus casStrmClient :: writeScalarData ( PWriteMethod pWriteMethod )
         return S_cas_noMemory;
     }
 
+    // a scalar string might be truncated after its nil terminator, but
+    // the conversion below reads all of the MAX_STRING_SIZE bytes
+    const void * pSrc = this->ctx.getData ();
+    dbr_string_t paddedString;
+    if ( pHdr->m_dataType == DBR_STRING &&
+            pHdr->m_postsize < sizeof ( paddedString ) ) {
+        memset ( paddedString, '\0', sizeof ( paddedString ) );
+        memcpy ( paddedString, pSrc, pHdr->m_postsize );
+        pSrc = paddedString;
+    }
+
     //
     // copy in, and convert to native type, the incoming data
     //
     gddStatus gddStat = aitConvert ( 
         pDD->primitiveType(), pDD->dataVoid(), type, 
-        this->ctx.getData(), 1, &this->ctx.getPV()->enumStringTable() );
+        pSrc, 1, &this->ctx.getPV()->enumStringTable() );
     caStatus status = S_cas_noConvert;
     if ( gddStat >= 0 ) { 
         //
