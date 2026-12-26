@@ -2083,6 +2083,15 @@ caStatus casStrmClient::eventAddAction (
     }
 
     //
+    // the payload must hold the monitor mask
+    //
+    if ( mp->m_postsize < sizeof ( *pMonInfo ) ) {
+        this->sendErr ( guard, mp, pciu->getCID(), ECA_INTERNAL,
+            "event add request payload too small" );
+        return S_cas_badProtocol; // disconnect client
+    }
+
+    //
     // place monitor mask in correct byte order
     //
     casEventMask mask;
