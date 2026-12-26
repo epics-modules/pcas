@@ -17,6 +17,7 @@
 #include "caerr.h"
 #include "osiWireFormat.h"
 #include "errlog.h"
+#include "epicsStdio.h"
 
 #define epicsExportSharedSymbols
 #include "casDGClient.h"
@@ -898,11 +899,15 @@ caStatus casDGClient::sendErr ( const caHdrLargeArray *curp,
     if ( pformat ) {
         va_list args;
         va_start ( args, pformat );
-        int status = vsprintf ( msgBuf, pformat, args );
+        int status = epicsVsnprintf ( msgBuf, sizeof ( msgBuf ), pformat, args );
         if ( status < 0 ) {
             errPrintf (S_cas_internal, __FILE__, __LINE__,
                 "bad sendErr(%s)", pformat);
             stringSize = 0u;
+        }
+        else if ( (size_t) status >= sizeof ( msgBuf ) ) {
+            // message was truncated
+            stringSize = sizeof ( msgBuf );
         }
         else {
             stringSize = 1u + (unsigned) status;

@@ -20,6 +20,7 @@ typedef unsigned long arrayElementCount;
 #include "gddAppTable.h"    // EPICS application type table
 #include "gddApps.h"        // gdd predefined application type codes
 #include "errlog.h"
+#include "epicsStdio.h"
 #include "osiPoolStatus.h"  // is there sufficent space in pool 
 
 #define epicsExportSharedSymbols
@@ -1491,6 +1492,20 @@ caStatus casStrmClient :: searchAction ( epicsGuard < casClientMutex > & guard )
     return status;
 }
 
+//
+// validNamePayload()
+//
+// check that a client provided host or user name is nil terminated
+// within the message payload, and has a reasonable length
+// (same limit as in rsrv)
+//
+static bool validNamePayload ( const char * pName, ca_uint32_t payloadSize )
+{
+    static const size_t maxNameSize = 512u;
+    size_t size = payloadSize < maxNameSize ? payloadSize : maxNameSize;
+    return size > 0u && memchr ( pName, '\0', size ) != 0;
+}
+
 /*
  * casStrmClient::hostNameAction()
  */
@@ -1502,11 +1517,18 @@ caStatus casStrmClient::hostNameAction ( epicsGuard < casClientMutex > & guard )
     char            *pMalloc;
     caStatus        status;
 
+    // the name must be nil terminated within the payload
+    if ( ! validNamePayload ( pName, mp->m_postsize ) ) {
+        this->sendErr ( guard, mp, invalidResID, ECA_INTERNAL,
+                        "bad (unterminated or very long) host name" );
+        return S_cas_badProtocol; // disconnect client
+    }
+
     // currently this has to occur prior to 
     // creating channels or its not allowed
     if ( this->chanList.count () ) {
         return this->sendErr ( guard, mp, invalidResID, 
-                        ECA_UNAVAILINSERV, pName );
+                        ECA_UNAVAILINSERV, "%s", pName );
     }
 
     size = strlen(pName)+1u;
@@ -1516,7 +1538,7 @@ caStatus casStrmClient::hostNameAction ( epicsGuard < casClientMutex > & guard )
     pMalloc = new char [size];
     if ( ! pMalloc ){
         status = this->sendErr ( guard, mp, invalidResID, 
-                        ECA_ALLOCMEM, pName );
+                        ECA_ALLOCMEM, "%s", pName );
         if (status) {
             return status;
         }
@@ -1545,11 +1567,18 @@ caStatus casStrmClient::clientNameAction (
     char            *pMalloc;
     caStatus        status;
 
+    // the name must be nil terminated within the payload
+    if ( ! validNamePayload ( pName, mp->m_postsize ) ) {
+        this->sendErr ( guard, mp, invalidResID, ECA_INTERNAL,
+                        "bad (unterminated or very long) client name" );
+        return S_cas_badProtocol; // disconnect client
+    }
+
     // currently this has to occur prior to 
     // creating channels or its not allowed
     if ( this->chanList.count () ) {
         return this->sendErr ( guard, mp, invalidResID, 
-                        ECA_UNAVAILINSERV, pName );
+                        ECA_UNAVAILINSERV, "%s", pName );
     }
 
     size = strlen(pName)+1;
@@ -1560,7 +1589,7 @@ caStatus casStrmClient::clientNameAction (
     pMalloc = new char [size];
     if(!pMalloc){
         status = this->sendErr ( guard, mp, invalidResID, 
-                    ECA_ALLOCMEM, pName );
+                    ECA_ALLOCMEM, "%s", pName );
         if (status) {
             return status;
         }
@@ -2823,11 +2852,15 @@ caStatus casStrmClient::sendErr ( epicsGuard <casClientMutex> &,
     if ( pformat ) {
         va_list args;
         va_start ( args, pformat );
-        int status = vsprintf (msgBuf, pformat, args);
+        int status = epicsVsnprintf ( msgBuf, sizeof ( msgBuf ), pformat, args );
         if ( status < 0 ) {
             errPrintf (S_cas_internal, __FILE__, __LINE__,
                 "bad sendErr(%s)", pformat);
             stringSize = 0u;
+        }
+        else if ( (size_t) status >= sizeof ( msgBuf ) ) {
+            // message was truncated
+            stringSize = sizeof ( msgBuf );
         }
         else {
             stringSize = 1u + (unsigned) status;
