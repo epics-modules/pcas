@@ -623,7 +623,15 @@ caStatus casStrmClient::readNotifyAction ( epicsGuard < casClientMutex > & guard
     {
         caStatus status = this->verifyRequest ( pChan, CA_V413 ( this->minor_version_number ) );
         if ( status != ECA_NORMAL ) {
-            return this->readNotifyFailureResponse ( guard, * mp, status );
+            // The data type and element count are not verified, so they
+            // must not be used to calculate the size of the response.
+            // The status is sufficient, the client ignores the payload.
+            caStatus sendStatus = this->out.copyInHeader ( mp->m_cmmd, 0,
+                mp->m_dataType, mp->m_count, status, mp->m_available, 0 );
+            if ( ! sendStatus ) {
+                this->out.commitMsg ();
+            }
+            return sendStatus;
         }
     }
 
