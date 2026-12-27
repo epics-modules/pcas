@@ -11,9 +11,10 @@ TOP=../..
 
 include $(TOP)/configure/CONFIG
 
-DIRS = build example
+DIRS = build example test
 
 example_DEPEND_DIRS = build
+test_DEPEND_DIRS = build
 
 include $(TOP)/configure/RULES_DIRS
 
