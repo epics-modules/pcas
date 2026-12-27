@@ -44,6 +44,10 @@ casCoreClient::~casCoreClient()
     // channels have been deleted and any events left on 
     // the queue are there because they are going to
     // execute a subscription delete
+    //
+    // the client may have disconnected while in flow control
+    // mode, which must be left for the queue to be processed
+    this->eventSys.eventsOn ();
     {
         epicsGuard < casClientMutex > guard ( this->mutex );
         this->eventSys.process ( guard );
