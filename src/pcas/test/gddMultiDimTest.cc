@@ -110,13 +110,13 @@ MAIN ( gddMultiDimTest )
 
     const aitUint32 oneDim[] = { 5u };
     const aitUint32 single[] = { 1u, 1u };
-    const aitUint32 small[] = { 2u, 3u };
+    const aitUint32 twoDim[] = { 2u, 3u };
     const aitUint32 large[] = { 100u, 100u };
     const aitUint32 threeDim[] = { 2u, 3u, 4u };
 
     testArray ( 1u, oneDim );
     testArray ( 2u, single );
-    testArray ( 2u, small );
+    testArray ( 2u, twoDim );
     testArray ( 2u, large );
     testArray ( 3u, threeDim );
 
