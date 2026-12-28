@@ -650,13 +650,10 @@ aitUint32 gdd::getDataSizeElements(void) const
 
 aitUint32 gdd::describedDataSizeElements(void) const
 {
-	unsigned long total=0;
+	unsigned long total=1u;
 	unsigned i;
 
-	if(dimension()==0)
-		total=1;
-	else
-		for(i=0;i<dimension();i++) total+=bounds[i].size();
+	for(i=0;i<dimension();i++) total*=bounds[i].size();
 
 	return total;
 }

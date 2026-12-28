@@ -14,6 +14,10 @@ TESTPROD_HOST += casFlowControlTest
 casFlowControlTest_SRCS += casFlowControlTest.cc
 TESTS += casFlowControlTest
 
+TESTPROD_HOST += gddMultiDimTest
+gddMultiDimTest_SRCS += gddMultiDimTest.cc
+TESTS += gddMultiDimTest
+
 TESTSCRIPTS_HOST += $(TESTS:%=%.t)
 
 include $(TOP)/configure/RULES
