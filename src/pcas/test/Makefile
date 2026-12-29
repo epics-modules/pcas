@@ -10,6 +10,10 @@ include $(TOP)/configure/CONFIG
 PROD_LIBS += cas ca gdd Com
 PROD_SYS_LIBS_WIN32 += ws2_32 advapi32 user32
 
+TESTPROD_HOST += casEmptyArrayTest
+casEmptyArrayTest_SRCS += casEmptyArrayTest.cc
+TESTS += casEmptyArrayTest
+
 TESTPROD_HOST += casFlowControlTest
 casFlowControlTest_SRCS += casFlowControlTest.cc
 TESTS += casFlowControlTest
