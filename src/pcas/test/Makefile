@@ -14,6 +14,10 @@ TESTPROD_HOST += casFlowControlTest
 casFlowControlTest_SRCS += casFlowControlTest.cc
 TESTS += casFlowControlTest
 
+TESTPROD_HOST += casInvalidDatagramTest
+casInvalidDatagramTest_SRCS += casInvalidDatagramTest.cc
+TESTS += casInvalidDatagramTest
+
 TESTPROD_HOST += casMessageSizeTest
 casMessageSizeTest_SRCS += casMessageSizeTest.cc
 TESTS += casMessageSizeTest
