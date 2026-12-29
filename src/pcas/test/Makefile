@@ -14,6 +14,10 @@ TESTPROD_HOST += casFlowControlTest
 casFlowControlTest_SRCS += casFlowControlTest.cc
 TESTS += casFlowControlTest
 
+TESTPROD_HOST += gddMultiDimTest
+gddMultiDimTest_SRCS += gddMultiDimTest.cc
+TESTS += gddMultiDimTest
+
 TESTPROD_HOST += casInvalidDatagramTest
 casInvalidDatagramTest_SRCS += casInvalidDatagramTest.cc
 TESTS += casInvalidDatagramTest
