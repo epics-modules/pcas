@@ -16,8 +16,6 @@
 #   undef epicsExportSharedSymbols
 #endif
 
-#undef epicsAssertAuthor
-#define epicsAssertAuthor "Jeff Hill johill@lanl.gov"
 #include "epicsAssert.h"
 
 #ifdef epicsExportSharedSymbols_inBufh

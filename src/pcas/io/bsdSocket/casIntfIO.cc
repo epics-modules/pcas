@@ -14,7 +14,6 @@
 #include <stdio.h>
 
 #include "errlog.h"
-#define epicsAssertAuthor "Jeff Hill johill@lanl.gov"
 #include "epicsAssert.h"
 
 #define epicsExportSharedSymbols
