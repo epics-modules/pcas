@@ -98,6 +98,12 @@ caStatus outBuf::copyInHeader ( ca_uint16_t response, ca_uint32_t payloadSize,
     ca_uint16_t dataType, ca_uint32_t nElem, ca_uint32_t cid, 
     ca_uint32_t responseSpecific, void **ppPayload )
 {
+    // the aligned size and the message size below must not wrap around
+    if ( payloadSize > bufSizeT_MAX - sizeof ( caHdr ) -
+            2 * sizeof ( ca_uint32_t ) - 7u ) {
+        return S_cas_hugeRequest;
+    }
+
     ca_uint32_t alignedPayloadSize = CA_MESSAGE_ALIGN ( payloadSize );
     char * pPayload;
 

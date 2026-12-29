@@ -20,6 +20,7 @@ typedef unsigned long arrayElementCount;
 #include "gddAppTable.h"    // EPICS application type table
 #include "gddApps.h"        // gdd predefined application type codes
 #include "errlog.h"
+#include "epicsStdio.h"
 #include "osiPoolStatus.h"  // is there sufficent space in pool 
 
 #define epicsExportSharedSymbols
@@ -197,6 +198,16 @@ caStatus casStrmClient :: processMsg ()
                         "CAS: Stream request wasn't 8 byte aligned\n" );
                     this->sendErr ( guard, & msgTmp, invalidResID, ECA_INTERNAL, 
                         "Stream request wasn't 8 byte aligned" );
+                    status = S_cas_internal;
+                    break;
+                }
+
+                // disconnect clients whose message size would wrap around
+                if ( payloadSize > bufSizeT_MAX - hdrSize ) {
+                    caServerI::dumpMsg ( this->pHostName, this->pUserName, & msgTmp, 0,
+                        "CAS: Stream request size too large\n" );
+                    this->sendErr ( guard, & msgTmp, invalidResID, ECA_TOLARGE,
+                        "Stream request size too large" );
                     status = S_cas_internal;
                     break;
                 }
@@ -612,7 +623,15 @@ caStatus casStrmClient::readNotifyAction ( epicsGuard < casClientMutex > & guard
     {
         caStatus status = this->verifyRequest ( pChan, CA_V413 ( this->minor_version_number ) );
         if ( status != ECA_NORMAL ) {
-            return this->readNotifyFailureResponse ( guard, * mp, status );
+            // The data type and element count are not verified, so they
+            // must not be used to calculate the size of the response.
+            // The status is sufficient, the client ignores the payload.
+            caStatus sendStatus = this->out.copyInHeader ( mp->m_cmmd, 0,
+                mp->m_dataType, mp->m_count, status, mp->m_available, 0 );
+            if ( ! sendStatus ) {
+                this->out.commitMsg ();
+            }
+            return sendStatus;
         }
     }
 
@@ -1481,6 +1500,20 @@ caStatus casStrmClient :: searchAction ( epicsGuard < casClientMutex > & guard )
     return status;
 }
 
+//
+// validNamePayload()
+//
+// check that a client provided host or user name is nil terminated
+// within the message payload, and has a reasonable length
+// (same limit as in rsrv)
+//
+static bool validNamePayload ( const char * pName, ca_uint32_t payloadSize )
+{
+    static const size_t maxNameSize = 512u;
+    size_t size = payloadSize < maxNameSize ? payloadSize : maxNameSize;
+    return size > 0u && memchr ( pName, '\0', size ) != 0;
+}
+
 /*
  * casStrmClient::hostNameAction()
  */
@@ -1492,11 +1525,18 @@ caStatus casStrmClient::hostNameAction ( epicsGuard < casClientMutex > & guard )
     char            *pMalloc;
     caStatus        status;
 
+    // the name must be nil terminated within the payload
+    if ( ! validNamePayload ( pName, mp->m_postsize ) ) {
+        this->sendErr ( guard, mp, invalidResID, ECA_INTERNAL,
+                        "bad (unterminated or very long) host name" );
+        return S_cas_badProtocol; // disconnect client
+    }
+
     // currently this has to occur prior to 
     // creating channels or its not allowed
     if ( this->chanList.count () ) {
         return this->sendErr ( guard, mp, invalidResID, 
-                        ECA_UNAVAILINSERV, pName );
+                        ECA_UNAVAILINSERV, "%s", pName );
     }
 
     size = strlen(pName)+1u;
@@ -1506,7 +1546,7 @@ caStatus casStrmClient::hostNameAction ( epicsGuard < casClientMutex > & guard )
     pMalloc = new char [size];
     if ( ! pMalloc ){
         status = this->sendErr ( guard, mp, invalidResID, 
-                        ECA_ALLOCMEM, pName );
+                        ECA_ALLOCMEM, "%s", pName );
         if (status) {
             return status;
         }
@@ -1535,11 +1575,18 @@ caStatus casStrmClient::clientNameAction (
     char            *pMalloc;
     caStatus        status;
 
+    // the name must be nil terminated within the payload
+    if ( ! validNamePayload ( pName, mp->m_postsize ) ) {
+        this->sendErr ( guard, mp, invalidResID, ECA_INTERNAL,
+                        "bad (unterminated or very long) client name" );
+        return S_cas_badProtocol; // disconnect client
+    }
+
     // currently this has to occur prior to 
     // creating channels or its not allowed
     if ( this->chanList.count () ) {
         return this->sendErr ( guard, mp, invalidResID, 
-                        ECA_UNAVAILINSERV, pName );
+                        ECA_UNAVAILINSERV, "%s", pName );
     }
 
     size = strlen(pName)+1;
@@ -1550,7 +1597,7 @@ caStatus casStrmClient::clientNameAction (
     pMalloc = new char [size];
     if(!pMalloc){
         status = this->sendErr ( guard, mp, invalidResID, 
-                    ECA_ALLOCMEM, pName );
+                    ECA_ALLOCMEM, "%s", pName );
         if (status) {
             return status;
         }
@@ -2044,6 +2091,15 @@ caStatus casStrmClient::eventAddAction (
     }
 
     //
+    // the payload must hold the monitor mask
+    //
+    if ( mp->m_postsize < sizeof ( *pMonInfo ) ) {
+        this->sendErr ( guard, mp, pciu->getCID(), ECA_INTERNAL,
+            "event add request payload too small" );
+        return S_cas_badProtocol; // disconnect client
+    }
+
+    //
     // place monitor mask in correct byte order
     //
     casEventMask mask;
@@ -2421,6 +2477,26 @@ caStatus casStrmClient :: write ( PWriteMethod pWriteMethod )
         return S_cas_badType;
     }
 
+    // The payload must hold all of the elements that the header declares.
+    // CA clients truncate a scalar string after its nil terminator,
+    // see writeScalarData().
+    if ( pHdr->m_dataType == DBR_STRING && pHdr->m_count == 1u ) {
+        if ( pHdr->m_postsize == 0u ) {
+            return S_cas_badElementCount;
+        }
+    }
+    else {
+        // 64 bit arithmetic, must not wrap around
+        epicsUInt64 needed = dbr_size[pHdr->m_dataType];
+        if ( pHdr->m_count > 1u ) {
+            needed += static_cast < epicsUInt64 > ( pHdr->m_count - 1u ) *
+                        dbr_value_size[pHdr->m_dataType];
+        }
+        if ( needed > pHdr->m_postsize ) {
+            return S_cas_badElementCount;
+        }
+    }
+
     // dont byte swap twice 
     if ( this->reqPayloadNeedsByteSwap ) {
         int cacStatus = caNetConvert ( 
@@ -2530,12 +2606,23 @@ caStatus casStrmClient :: writeScalarData ( PWriteMethod pWriteMethod )
         return S_cas_noMemory;
     }
 
+    // a scalar string might be truncated after its nil terminator, but
+    // the conversion below reads all of the MAX_STRING_SIZE bytes
+    const void * pSrc = this->ctx.getData ();
+    dbr_string_t paddedString;
+    if ( pHdr->m_dataType == DBR_STRING &&
+            pHdr->m_postsize < sizeof ( paddedString ) ) {
+        memset ( paddedString, '\0', sizeof ( paddedString ) );
+        memcpy ( paddedString, pSrc, pHdr->m_postsize );
+        pSrc = paddedString;
+    }
+
     //
     // copy in, and convert to native type, the incoming data
     //
     gddStatus gddStat = aitConvert ( 
         pDD->primitiveType(), pDD->dataVoid(), type, 
-        this->ctx.getData(), 1, &this->ctx.getPV()->enumStringTable() );
+        pSrc, 1, &this->ctx.getPV()->enumStringTable() );
     caStatus status = S_cas_noConvert;
     if ( gddStat >= 0 ) { 
         //
@@ -2813,11 +2900,15 @@ caStatus casStrmClient::sendErr ( epicsGuard <casClientMutex> &,
     if ( pformat ) {
         va_list args;
         va_start ( args, pformat );
-        int status = vsprintf (msgBuf, pformat, args);
+        int status = epicsVsnprintf ( msgBuf, sizeof ( msgBuf ), pformat, args );
         if ( status < 0 ) {
             errPrintf (S_cas_internal, __FILE__, __LINE__,
                 "bad sendErr(%s)", pformat);
             stringSize = 0u;
+        }
+        else if ( (size_t) status >= sizeof ( msgBuf ) ) {
+            // message was truncated
+            stringSize = sizeof ( msgBuf );
         }
         else {
             stringSize = 1u + (unsigned) status;
