@@ -32,6 +32,8 @@
 #include "gddAppTable.h"
 #include "smartGDDPointer.h"
 
+#include "findPort.h"
+
 namespace {
 
 const unsigned nMonitors = 50u;
@@ -360,24 +362,6 @@ void testPurgePending ( TestPV &, unsigned short port )
     client.add ( badCommand );
     client.flush ();
     checkCleanup ();
-}
-
-// find a port that is currently unused
-unsigned short findPort ()
-{
-    SOCKET s = epicsSocketCreate ( AF_INET, SOCK_STREAM, IPPROTO_TCP );
-    osiSockAddr addr;
-    memset ( & addr, 0, sizeof ( addr ) );
-    addr.ia.sin_family = AF_INET;
-    addr.ia.sin_addr.s_addr = htonl ( INADDR_LOOPBACK );
-    osiSocklen_t len = sizeof ( addr );
-    if ( s == INVALID_SOCKET ||
-            bind ( s, & addr.sa, sizeof ( addr.ia ) ) ||
-            getsockname ( s, & addr.sa, & len ) ) {
-        testAbort ( "can't find a free port" );
-    }
-    epicsSocketDestroy ( s );
-    return ntohs ( addr.ia.sin_port );
 }
 
 } // namespace

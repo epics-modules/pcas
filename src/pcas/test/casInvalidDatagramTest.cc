@@ -29,6 +29,8 @@
 
 #include "casdef.h"
 
+#include "findPort.h"
+
 namespace {
 
 const double timeout = 5.; // seconds
@@ -165,21 +167,6 @@ void testBurst ( unsigned short port, unsigned nInvalid )
     testOk ( client.waitForReply ( 1u ), "search in the same burst is answered" );
     client.sendSearch ( 2u );
     testOk ( client.waitForReply ( 2u ), "later search is answered" );
-}
-
-// find a port that is currently unused
-unsigned short findPort ()
-{
-    SOCKET s = epicsSocketCreate ( AF_INET, SOCK_STREAM, IPPROTO_TCP );
-    osiSockAddr addr = loopback ( 0u );
-    osiSocklen_t len = sizeof ( addr );
-    if ( s == INVALID_SOCKET ||
-            bind ( s, & addr.sa, sizeof ( addr.ia ) ) ||
-            getsockname ( s, & addr.sa, & len ) ) {
-        testAbort ( "can't find a free port" );
-    }
-    epicsSocketDestroy ( s );
-    return ntohs ( addr.ia.sin_port );
 }
 
 } // namespace
