@@ -13,8 +13,8 @@
  *              505 665 1831
  */
 
-#include <string>
-#include <stdexcept>
+#include <stdio.h>
+#include <stdlib.h>
 
 #define epicsExportSharedSymbols
 #include "casdef.h"
@@ -32,8 +32,11 @@ void casAsyncReadIO::serverInitiatedDestroy ()
 casAsyncReadIO::~casAsyncReadIO ()
 {
     if ( this->pAsyncReadIOI ) {
-        throw std::logic_error ( 
-            "the server library *must* initiate asynchronous IO destroy" );
+        // destructors must not throw, and the server library
+        // still has a pointer to this object
+        fprintf ( stderr, "casAsyncReadIO: "
+            "the server library *must* initiate asynchronous IO destroy\n" );
+        abort ();
     }
 }
 
