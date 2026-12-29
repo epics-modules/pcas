@@ -37,7 +37,6 @@
 //
 // EPICS
 //
-#define epicsAssertAuthor "Jeff Hill johill@lanl.gov"
 #include "gddAppFuncTable.h"
 #include "smartGDDPointer.h"
 #include "epicsTimer.h"

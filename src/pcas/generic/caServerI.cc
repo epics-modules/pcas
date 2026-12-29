@@ -109,8 +109,6 @@ void casVerifyFunc ( const char * pFile, unsigned line, const char * pExp )
     fprintf(stderr,
         "and therefore internal problems are suspected at line %u in \"%s\"\n",
         line, pFile);
-    fprintf(stderr,
-        "Please forward above text to johill@lanl.gov - thanks\n");
 }
 
 void serverToolDebugFunc (const char *pFile, unsigned line, const char *pComment)

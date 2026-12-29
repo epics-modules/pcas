@@ -27,7 +27,6 @@
 //
 // EPICS
 //
-#define epicsAssertAuthor "Jeff Hill johill@lanl.gov"
 #define caNetAddrSock
 #include "casdef.h"
 #include "epicsAssert.h"
