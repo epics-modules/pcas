@@ -63,7 +63,6 @@ jobs:
                                   -Wno-error=dangling-pointer
                                   -Wno-error=format-overflow
                                   -Wno-error=stringop-overread
-                                  -Wno-error=terminate
                                   -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3'
                     CMD_LDFLAGS=-Wl,-z,relro"
 
