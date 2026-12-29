@@ -1298,6 +1298,20 @@ gddStatus gdd::putRef(const gdd*)
 
 gddStatus gdd::put ( const gdd * dd )
 {    
+    if ( this->isScalar() && dd->isAtomic() &&
+        dd->dimension() == 1u && dd->getBounds()->size() == 0u )
+    {
+        if ( isFlat() ) {
+            gddAutoPrint("gdd::put(const gdd*)",gddErrorNotAllowed);
+            return gddErrorNotAllowed;
+        }
+        // An empty array has no element that could be copied into a scalar,
+        // so make this an empty array, too (handled below).
+        gddBounds empty;
+        empty.set ( 0u, 0u );
+        this->setDimension ( 1, & empty );
+    }
+
     if ( this->isScalar() && dd->isScalar() )
     {
         // this is the simple case - just make this scalar look like the other
