@@ -33,6 +33,8 @@
 #include "gddAppTable.h"
 #include "smartGDDPointer.h"
 
+#include "findPort.h"
+
 namespace {
 
 const double timeout = 10.; // seconds
@@ -569,21 +571,6 @@ void testReadNotify ( unsigned short port )
     client.waitFor ( CA_PROTO_READ_NOTIFY, msg );
     testOk ( msg.cid == ECA_NORMAL && msg.payload == doubles ( 1u, 42. ),
         "valid request returns the value" );
-}
-
-// find a port that is currently unused
-unsigned short findPort ()
-{
-    SOCKET s = epicsSocketCreate ( AF_INET, SOCK_STREAM, IPPROTO_TCP );
-    osiSockAddr addr = loopback ( 0u );
-    osiSocklen_t len = sizeof ( addr );
-    if ( s == INVALID_SOCKET ||
-            bind ( s, & addr.sa, sizeof ( addr.ia ) ) ||
-            getsockname ( s, & addr.sa, & len ) ) {
-        testAbort ( "can't find a free port" );
-    }
-    epicsSocketDestroy ( s );
-    return ntohs ( addr.ia.sin_port );
 }
 
 } // namespace
