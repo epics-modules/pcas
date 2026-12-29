@@ -18,6 +18,21 @@ TESTPROD_HOST += casInvalidDatagramTest
 casInvalidDatagramTest_SRCS += casInvalidDatagramTest.cc
 TESTS += casInvalidDatagramTest
 
+TESTPROD_HOST += casMessageSizeTest
+casMessageSizeTest_SRCS += casMessageSizeTest.cc
+TESTS += casMessageSizeTest
+
+# This test compiles library internals that a Windows DLL does not export,
+# in files that are written to be part of that DLL
+ifneq ($(OS_CLASS),WIN32)
+SRC_DIRS += $(TOP)/src/pcas/generic
+TESTPROD_HOST += casBufferTest
+casBufferTest_SRCS += casBufferTest.cc
+casBufferTest_SRCS += outBuf.cc
+casBufferTest_SRCS += clientBufMemoryManager.cpp
+TESTS += casBufferTest
+endif
+
 TESTSCRIPTS_HOST += $(TESTS:%=%.t)
 
 include $(TOP)/configure/RULES
